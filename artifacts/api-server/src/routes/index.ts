@@ -9,10 +9,13 @@ import logsRouter from "./logs";
 import adminRouter from "./admin";
 import monitorRouter from "./monitor";
 import settingsRouter from "./settings";
+import authRouter from "./auth";
+import usersRouter from "./users";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
 router.use(sitesRouter);
 router.use(incidentsRouter);
 router.use(dashboardRouter);
@@ -22,5 +25,6 @@ router.use("/logs", logsRouter);
 router.use(adminRouter);
 router.use(monitorRouter);
 router.use(settingsRouter);
+router.use(usersRouter);
 
 export default router;

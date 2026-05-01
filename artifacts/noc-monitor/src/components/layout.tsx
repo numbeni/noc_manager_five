@@ -17,15 +17,29 @@ import {
   Maximize,
   Minimize,
   HelpCircle,
+  User,
+  Users,
+  LogOut,
+  ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { HelpModal, useAutoShowHelp } from "@/components/help-modal";
+import { useAuth } from "@/contexts/auth";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -46,13 +60,13 @@ export function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const { t, dir } = useT();
   const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
 
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsedFromStorage);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const { showHelp, setShowHelp } = useAutoShowHelp();
 
-  // Merge auto-show + manual open
   const isHelpOpen = helpOpen || showHelp;
   const handleHelpClose = () => { setHelpOpen(false); setShowHelp(false); };
 
@@ -64,7 +78,6 @@ export function Layout({ children }: LayoutProps) {
     }
   }, [collapsed]);
 
-  // Track fullscreen state from browser events
   useEffect(() => {
     const handleFsChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -81,7 +94,6 @@ export function Layout({ children }: LayoutProps) {
     }
   }, []);
 
-  // Global keyboard shortcuts
   useKeyboardShortcuts([
     { key: "f", handler: handleFullscreenToggle },
     { key: "?", shift: true, handler: () => setHelpOpen(true) },
@@ -98,11 +110,19 @@ export function Layout({ children }: LayoutProps) {
     { href: "/settings", label: t("nav.settings"), icon: Settings },
   ];
 
+  if (user?.role === "admin") {
+    navItems.push({ href: "/users", label: t("nav.users"), icon: Users });
+  }
+
   const collapseLabel = collapsed ? t("sidebar.expand") : t("sidebar.collapse");
   const ToggleIcon = (() => {
     if (dir === "rtl") return collapsed ? ChevronLeft : ChevronRight;
     return collapsed ? ChevronRight : ChevronLeft;
   })();
+
+  const displayName = user
+    ? (user.displayName || `${user.firstName} ${user.lastName}`)
+    : "";
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background" dir={dir}>
@@ -203,7 +223,7 @@ export function Layout({ children }: LayoutProps) {
           </nav>
         </div>
 
-        {/* Footer (add-site + language toggle) */}
+        {/* Footer */}
         <div
           className={cn(
             "border-t border-border space-y-2",
@@ -241,7 +261,7 @@ export function Layout({ children }: LayoutProps) {
       <main className="flex-1 overflow-hidden bg-background flex flex-col">
         <HelpModal open={isHelpOpen} onClose={handleHelpClose} />
 
-        {/* Top bar — help + theme toggle + fullscreen toggle */}
+        {/* Top bar */}
         <div className="h-10 flex-shrink-0 border-b border-border/50 bg-background/80 backdrop-blur-sm flex items-center justify-end gap-1 px-3">
           <Tooltip>
             <TooltipTrigger asChild>
@@ -254,9 +274,7 @@ export function Layout({ children }: LayoutProps) {
                 <HelpCircle className="h-4 w-4" />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {t("help.open")} (?)
-            </TooltipContent>
+            <TooltipContent side="bottom">{t("help.open")} (?)</TooltipContent>
           </Tooltip>
 
           <Tooltip>
@@ -290,6 +308,55 @@ export function Layout({ children }: LayoutProps) {
               {isFullscreen ? t("layout.exitFullscreen") : t("layout.enterFullscreen")}
             </TooltipContent>
           </Tooltip>
+
+          {/* User menu */}
+          {user && (
+            <>
+              <div className="w-px h-4 bg-border/60 mx-1" />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex items-center gap-1.5 h-7 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors text-xs font-medium max-w-[160px]"
+                  >
+                    <User className="h-3.5 w-3.5 flex-shrink-0" />
+                    <span className="truncate">{displayName}</span>
+                    <ChevronDown className="h-3 w-3 flex-shrink-0 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align={dir === "rtl" ? "start" : "end"} className="w-48">
+                  <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
+                    {user.email}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <Link href="/profile">
+                      <DropdownMenuItem className="cursor-pointer">
+                        <User className="h-4 w-4 me-2" />
+                        {t("nav.profile")}
+                      </DropdownMenuItem>
+                    </Link>
+                    {user.role === "admin" && (
+                      <Link href="/users">
+                        <DropdownMenuItem className="cursor-pointer">
+                          <Users className="h-4 w-4 me-2" />
+                          {t("nav.users")}
+                        </DropdownMenuItem>
+                      </Link>
+                    )}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                    onClick={() => logout()}
+                  >
+                    <LogOut className="h-4 w-4 me-2" />
+                    {t("auth.logout")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
         </div>
 
         {/* Page content */}

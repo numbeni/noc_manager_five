@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,6 +7,8 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import { ThemeBridge } from "@/theme/ThemeBridge";
 import NotFound from "@/pages/not-found";
 import { Layout } from "@/components/layout";
+import { AuthProvider, useAuth } from "@/contexts/auth";
+import LoginPage from "@/pages/login";
 
 // Pages
 import Dashboard from "@/pages/dashboard";
@@ -19,10 +21,32 @@ import LogsPage from "@/pages/logs";
 import ConsolePage from "@/pages/console";
 import DnsResolversPage from "@/pages/dns-resolvers";
 import SettingsPage from "@/pages/settings";
+import ProfilePage from "@/pages/profile";
+import UsersPage from "@/pages/users";
 
 const queryClient = new QueryClient();
 
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { user, loading, setupRequired } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (setupRequired || !user) {
+    return <LoginPage />;
+  }
+
+  return <>{children}</>;
+}
+
 function Router() {
+  const { user } = useAuth();
+
   return (
     <Layout>
       <Switch>
@@ -36,9 +60,21 @@ function Router() {
         <Route path="/console" component={ConsolePage} />
         <Route path="/dns-resolvers" component={DnsResolversPage} />
         <Route path="/settings" component={SettingsPage} />
+        <Route path="/profile" component={ProfilePage} />
+        <Route path="/users">
+          {user?.role === "admin" ? <UsersPage /> : <Redirect to="/" />}
+        </Route>
         <Route component={NotFound} />
       </Switch>
     </Layout>
+  );
+}
+
+function AppInner() {
+  return (
+    <AuthGate>
+      <Router />
+    </AuthGate>
   );
 }
 
@@ -47,13 +83,15 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <LanguageProvider>
-          <TooltipProvider>
-            <ThemeBridge />
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
-            </WouterRouter>
-            <Toaster />
-          </TooltipProvider>
+          <AuthProvider>
+            <TooltipProvider>
+              <ThemeBridge />
+              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                <AppInner />
+              </WouterRouter>
+              <Toaster />
+            </TooltipProvider>
+          </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>

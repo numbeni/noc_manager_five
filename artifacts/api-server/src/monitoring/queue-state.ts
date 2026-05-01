@@ -6,7 +6,9 @@
  * "Monitoring Queue / صف بررسی مانیتورینگ" panel showing exactly what's
  * waiting, what's being checked right now, and what just finished.
  *
- * Resets on server restart (intentional — this is live operational state).
+ * After a sweep completes the queue stays visible (all items completed/failed)
+ * until the next sweep begins — so operators can always see what happened
+ * in the last cycle. Resets on server restart (intentional — live operational state).
  */
 
 export type QueueItemState = "waiting" | "checking" | "completed" | "failed" | "skipped";
@@ -29,6 +31,8 @@ export interface QueueItem {
 export interface QueueSnapshot {
   label: string | null;
   startedAt: string | null;
+  completedAt: string | null;
+  isCompleted: boolean;
   totalCount: number;
   waitingCount: number;
   checkingCount: number;
@@ -46,6 +50,8 @@ interface QueueSite {
 
 let _label: string | null = null;
 let _startedAt: Date | null = null;
+let _completedAt: Date | null = null;
+let _isCompleted = false;
 let _items: QueueItem[] = [];
 
 function nowIso(): string {
@@ -55,6 +61,8 @@ function nowIso(): string {
 export function setQueue(label: string, sites: QueueSite[]): void {
   _label = label;
   _startedAt = new Date();
+  _completedAt = null;
+  _isCompleted = false;
   const ts = _startedAt.toISOString();
   _items = sites.map((site, idx) => ({
     siteId: site.id,
@@ -80,9 +88,12 @@ export function addManualSite(site: QueueSite): { added: boolean; reason?: strin
   if (existing) {
     return { added: false, reason: "already_in_queue" };
   }
-  if (!_label) {
+  if (!_label || _isCompleted) {
     _label = "manual";
     _startedAt = new Date();
+    _completedAt = null;
+    _isCompleted = false;
+    if (_isCompleted) _items = [];
   }
   const maxPos = _items.reduce((m, it) => Math.max(m, it.position), 0);
   _items.push({
@@ -123,9 +134,18 @@ export function markFailed(siteId: number, errorMessage: string): void {
   item.errorMessage = errorMessage;
 }
 
+/** Mark the current cycle as finished — queue stays visible until next sweep. */
+export function markQueueCompleted(): void {
+  _isCompleted = true;
+  _completedAt = new Date();
+}
+
+/** Full reset — only used on server startup or explicit admin action. */
 export function clearQueue(): void {
   _label = null;
   _startedAt = null;
+  _completedAt = null;
+  _isCompleted = false;
   _items = [];
 }
 
@@ -143,6 +163,8 @@ export function getQueueSnapshot(): QueueSnapshot {
   return {
     label: _label,
     startedAt: _startedAt?.toISOString() ?? null,
+    completedAt: _completedAt?.toISOString() ?? null,
+    isCompleted: _isCompleted,
     totalCount: _items.length,
     waitingCount: waiting,
     checkingCount: checking,

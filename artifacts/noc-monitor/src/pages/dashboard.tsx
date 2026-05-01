@@ -7,8 +7,6 @@ import {
   getGetDashboardSummaryQueryKey,
   useListSites,
   getListSitesQueryKey,
-  useGetRecentActivity,
-  getGetRecentActivityQueryKey,
   useRunCheckAllSites,
   useBulkDeleteSites,
   useBulkClearSiteChecks,
@@ -189,17 +187,6 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
   );
 }
 
-type ActivitySeverity = "info" | "warning" | "critical";
-
-function SeverityDot({ severity }: { severity: ActivitySeverity }) {
-  const cls =
-    severity === "critical"
-      ? "bg-destructive"
-      : severity === "warning"
-        ? "bg-warning"
-        : "bg-primary/50";
-  return <span className={cn("inline-block h-2 w-2 rounded-full flex-shrink-0", cls)} />;
-}
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
@@ -298,18 +285,6 @@ export default function Dashboard() {
     );
   }
 
-  const { data: recentActivity, isLoading: isLoadingActivity } = useGetRecentActivity(
-    { limit: 15 },
-    {
-      query: {
-        queryKey: getGetRecentActivityQueryKey({ limit: 15 }),
-        refetchInterval: 10000,
-        staleTime: 5000,
-        refetchOnWindowFocus: false,
-      },
-    },
-  );
-
   const { data: summary, isLoading: isLoadingSummary } = useGetDashboardSummary({
     query: {
       queryKey: getGetDashboardSummaryQueryKey(),
@@ -350,7 +325,6 @@ export default function Dashboard() {
       handler: () => {
         queryClient.invalidateQueries({ queryKey: getListSitesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getGetRecentActivityQueryKey({ limit: 100 }) });
       },
     },
     {
@@ -457,7 +431,6 @@ export default function Dashboard() {
   function invalidateSiteQueries() {
     queryClient.invalidateQueries({ queryKey: getListSitesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetRecentActivityQueryKey({ limit: 10 }) });
   }
 
   function handleGenerateReport() {
@@ -1242,68 +1215,10 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* ── Monitoring Queue + Recent Activity (below sites) ────────── */}
+      {/* ── Monitoring Queue ────────── */}
       <SectionHeading>{t("queue.title")}</SectionHeading>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* Monitoring Queue — 50% */}
-        <MonitoringQueue />
-
-        {/* Recent Activity — 50% */}
-        <Card className="flex flex-col">
-          <CardHeader className="pb-3 flex-shrink-0 border-b border-border/50">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Activity className="h-4 w-4 text-primary" />
-              {t("dash.recentActivity")}
-            </CardTitle>
-            <CardDescription className="text-xs">{t("dash.recentActivityDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="p-0 flex-1 min-h-0">
-            <div className="h-[360px] overflow-y-auto">
-              {isLoadingActivity ? (
-                <div className="space-y-1 p-4">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="flex items-center gap-3 py-2.5">
-                      <Skeleton className="h-2 w-2 rounded-full flex-shrink-0" />
-                      <div className="space-y-1.5 flex-1">
-                        <Skeleton className="h-3 w-3/4" />
-                        <Skeleton className="h-2.5 w-20" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : recentActivity && recentActivity.length > 0 ? (
-                <ul className="divide-y divide-border/40">
-                  {recentActivity.slice(0, 100).map((event) => (
-                    <li
-                      key={event.id}
-                      className="flex items-start gap-3 px-4 py-3 hover:bg-muted/40 transition-colors cursor-default"
-                    >
-                      <div className="mt-1 flex-shrink-0">
-                        <SeverityDot severity={event.severity as ActivitySeverity} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs leading-snug break-words">
-                          <span className="font-semibold text-foreground">{event.siteName}</span>
-                          <span className="text-muted-foreground mx-1">·</span>
-                          <span className="text-foreground/75">{event.message}</span>
-                        </p>
-                        <p className="text-[11px] text-muted-foreground/70 mt-0.5 tabular-nums">
-                          {formatDistanceToNow(new Date(event.timestamp), { addSuffix: true })}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="h-full flex items-center justify-center text-muted-foreground text-xs">
-                  {t("dash.noActivity")}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <MonitoringQueue />
 
       <AlertDialog open={confirmBulkClearChecks} onOpenChange={setConfirmBulkClearChecks}>
         <AlertDialogContent>

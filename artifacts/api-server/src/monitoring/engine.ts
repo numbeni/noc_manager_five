@@ -22,7 +22,7 @@ import {
   markChecking,
   markCompleted,
   markFailed,
-  clearQueue,
+  markQueueCompleted,
 } from "./queue-state";
 
 export type OverallStatus =
@@ -396,7 +396,7 @@ export async function runMonitoringSweep() {
   } finally {
     inFlight = false;
     clearCurrentTarget();
-    clearQueue();
+    markQueueCompleted();
     markSweepCompleted(checked);
   }
 }
