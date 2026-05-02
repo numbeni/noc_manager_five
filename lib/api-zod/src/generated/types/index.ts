@@ -100,6 +100,7 @@ export * from "./listLogsParams";
 export * from "./logEntry";
 export * from "./logEntryCategory";
 export * from "./logEntryLevel";
+export * from "./monitoringNextCycleItem";
 export * from "./monitoringQueueItem";
 export * from "./monitoringQueueItemSource";
 export * from "./monitoringQueueItemState";

@@ -65,6 +65,7 @@ interface BulkResult {
   added: { id: number; name: string; url: string; host: string }[];
   duplicates: BulkResultEntry[];
   invalid: BulkResultEntry[];
+  monitoringPaused?: boolean;
 }
 
 function SingleAddForm() {
@@ -182,9 +183,17 @@ function BulkAddForm() {
       { data: { text } },
       {
         onSuccess: (data) => {
-          setResult(data as BulkResult);
-          if ((data as BulkResult).addedCount > 0) {
+          const r = data as BulkResult;
+          setResult(r);
+          if (r.addedCount > 0) {
             queryClient.invalidateQueries({ queryKey: getListSitesQueryKey() });
+          }
+          if (r.monitoringPaused) {
+            toast({
+              title: t("bulk.pausedWarning"),
+              variant: "destructive",
+              duration: 8000,
+            });
           }
         },
         onError: () => {

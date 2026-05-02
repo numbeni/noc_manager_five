@@ -15,4 +15,5 @@ export const MonitoringQueueItemState = {
   completed: "completed",
   failed: "failed",
   skipped: "skipped",
+  cancelled: "cancelled",
 } as const;

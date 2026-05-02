@@ -18,12 +18,13 @@ import { runProductCheck, type ProductCheckResult } from "../monitoring/product-
 import { runCurlCheck, type CurlCheckResult } from "../monitoring/curl-check";
 import { runStaggered } from "../monitoring/check-queue";
 import { checkSsl } from "../monitoring/ssl";
-import { isMonitoringPaused } from "../monitoring/monitor-state";
+import { isMonitoringPaused, isSweepCancelRequested } from "../monitoring/monitor-state";
 import {
   setQueue,
   markChecking,
   markCompleted,
   markFailed,
+  markSkipped,
   clearQueue,
 } from "../monitoring/queue-state";
 
@@ -207,9 +208,13 @@ router.post("/sites", async (req, res) => {
     res.status(500).json({ error: "Failed to create site" });
     return;
   }
-  runAndStoreCheck(row).catch((err) =>
-    req.log.error({ err, siteId: row.id }, "Initial check failed"),
-  );
+  // Only run the initial check if monitoring is active — if paused, the site
+  // will be picked up naturally when the next sweep runs.
+  if (!isMonitoringPaused()) {
+    runAndStoreCheck(row).catch((err) =>
+      req.log.error({ err, siteId: row.id }, "Initial check failed"),
+    );
+  }
   res.status(201).json({
     id: row.id,
     name: row.name,
@@ -347,25 +352,37 @@ router.post("/sites/bulk", async (req, res) => {
     }
   }
 
+  const monitoringPaused = isMonitoringPaused();
+
   if (added.length > 0) {
-    logEvent(
-      "info",
-      "system",
-      `Bulk import: ${added.length} site(s) added (${duplicates.length} duplicates, ${invalid.length} invalid). Initial checks will be queued with stagger.`,
-      { details: { added: added.map((a) => a.url) } },
-    );
-    // Fire-and-forget staggered initial checks. Concurrency 1, 2–5s delay
-    // between starts — avoids the "every site goes red" stampede that
-    // happens when 50+ DNS lookups run at once.
-    runStaggered(
-      insertedSites,
-      async (site) => {
-        await runAndStoreCheck(site);
-      },
-      { concurrency: 1, minDelayMs: 2000, maxDelayMs: 5000, label: "bulk-import" },
-    ).catch((err) =>
-      req.log.error({ err }, "Staggered bulk-import initial checks crashed"),
-    );
+    if (monitoringPaused) {
+      // Monitoring is paused — import the sites but do NOT trigger checks.
+      // They will be picked up naturally when monitoring resumes.
+      logEvent(
+        "info",
+        "system",
+        `Bulk import: ${added.length} site(s) added (${duplicates.length} duplicates, ${invalid.length} invalid). Monitoring is paused — initial checks skipped.`,
+        { details: { added: added.map((a) => a.url) } },
+      );
+    } else {
+      logEvent(
+        "info",
+        "system",
+        `Bulk import: ${added.length} site(s) added (${duplicates.length} duplicates, ${invalid.length} invalid). Initial checks will be queued with stagger.`,
+        { details: { added: added.map((a) => a.url) } },
+      );
+      // Fire-and-forget staggered initial checks. Concurrency 1, 2–5s delay
+      // between starts — avoids the "every site goes red" stampede.
+      runStaggered(
+        insertedSites,
+        async (site) => {
+          await runAndStoreCheck(site);
+        },
+        { concurrency: 1, minDelayMs: 2000, maxDelayMs: 5000, label: "bulk-import" },
+      ).catch((err) =>
+        req.log.error({ err }, "Staggered bulk-import initial checks crashed"),
+      );
+    }
   }
 
   res.json({
@@ -376,6 +393,7 @@ router.post("/sites/bulk", async (req, res) => {
     added,
     duplicates,
     invalid,
+    monitoringPaused,
   });
 });
 
@@ -446,10 +464,15 @@ router.post("/sites/run-check-all", async (req, res) => {
     sites.map((s) => ({ id: s.id, name: s.name, host: s.host, url: s.url })),
   );
 
-  // Fire-and-forget staggered run. Same conservative pacing as bulk import.
+  // Fire-and-forget staggered run. Each worker checks pause state before
+  // starting a site — so Pause mid-run stops within one site boundary.
   runStaggered(
     sites,
     async (site) => {
+      if (isMonitoringPaused() || isSweepCancelRequested()) {
+        markSkipped(site.id);
+        return;
+      }
       try {
         markChecking(site.id);
         await runAndStoreCheck(site);

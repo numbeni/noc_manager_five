@@ -98,6 +98,7 @@ export const BulkAddSitesResponse = zod.object({
       reason: zod.string(),
     }),
   ),
+  monitoringPaused: zod.boolean(),
 });
 
 /**
@@ -948,11 +949,15 @@ export const getMonitoringQueueResponseItemsItemSourceDefault = `auto`;
 export const GetMonitoringQueueResponse = zod.object({
   label: zod.string().nullable(),
   startedAt: zod.coerce.date().nullable(),
+  completedAt: zod.coerce.date().nullable(),
+  isCompleted: zod.boolean(),
   totalCount: zod.number(),
   waitingCount: zod.number(),
   checkingCount: zod.number(),
   completedCount: zod.number(),
   failedCount: zod.number(),
+  skippedCount: zod.number(),
+  cancelledCount: zod.number(),
   items: zod.array(
     zod.object({
       siteId: zod.number(),
@@ -966,14 +971,23 @@ export const GetMonitoringQueueResponse = zod.object({
         "completed",
         "failed",
         "skipped",
+        "cancelled",
       ]),
       source: zod
-        .enum(["auto", "manual"])
+        .enum(["auto", "manual", "bulk-import"])
         .default(getMonitoringQueueResponseItemsItemSourceDefault),
       enqueuedAt: zod.coerce.date(),
       startedAt: zod.coerce.date().nullable(),
       finishedAt: zod.coerce.date().nullable(),
       errorMessage: zod.string().nullable(),
+    }),
+  ),
+  nextCycleItems: zod.array(
+    zod.object({
+      siteId: zod.number(),
+      siteName: zod.string(),
+      host: zod.string(),
+      url: zod.string(),
     }),
   ),
 });

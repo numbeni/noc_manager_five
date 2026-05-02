@@ -12,4 +12,5 @@ export type MonitoringQueueItemSource =
 export const MonitoringQueueItemSource = {
   auto: "auto",
   manual: "manual",
+  "bulk-import": "bulk-import",
 } as const;

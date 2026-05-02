@@ -17,4 +17,5 @@ export interface BulkAddSitesResult {
   added: BulkAddSitesResultAddedItem[];
   duplicates: BulkAddSitesResultDuplicatesItem[];
   invalid: BulkAddSitesResultInvalidItem[];
+  monitoringPaused: boolean;
 }

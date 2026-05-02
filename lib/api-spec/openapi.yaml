@@ -1062,7 +1062,8 @@ components:
               value: { type: string }
               reason: { type: string }
             required: [line, value, reason]
-      required: [totalProcessed, addedCount, duplicateCount, invalidCount, added, duplicates, invalid]
+        monitoringPaused: { type: boolean }
+      required: [totalProcessed, addedCount, duplicateCount, invalidCount, added, duplicates, invalid, monitoringPaused]
 
     CreateSiteBody:
       type: object
@@ -1872,10 +1873,10 @@ components:
         position: { type: integer }
         state:
           type: string
-          enum: [waiting, checking, completed, failed, skipped]
+          enum: [waiting, checking, completed, failed, skipped, cancelled]
         source:
           type: string
-          enum: [auto, manual]
+          enum: [auto, manual, bulk-import]
           default: auto
         enqueuedAt: { type: string, format: date-time }
         startedAt: { type: string, format: date-time, nullable: true }
@@ -1884,21 +1885,38 @@ components:
       required:
         [siteId, siteName, host, url, position, state, source, enqueuedAt, startedAt, finishedAt, errorMessage]
 
+    MonitoringNextCycleItem:
+      type: object
+      properties:
+        siteId: { type: integer }
+        siteName: { type: string }
+        host: { type: string }
+        url: { type: string }
+      required: [siteId, siteName, host, url]
+
     MonitoringQueueSnapshot:
       type: object
       properties:
         label: { type: string, nullable: true }
         startedAt: { type: string, format: date-time, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        isCompleted: { type: boolean }
         totalCount: { type: integer }
         waitingCount: { type: integer }
         checkingCount: { type: integer }
         completedCount: { type: integer }
         failedCount: { type: integer }
+        skippedCount: { type: integer }
+        cancelledCount: { type: integer }
         items:
           type: array
           items: { $ref: "#/components/schemas/MonitoringQueueItem" }
+        nextCycleItems:
+          type: array
+          items: { $ref: "#/components/schemas/MonitoringNextCycleItem" }
       required:
-        [label, startedAt, totalCount, waitingCount, checkingCount, completedCount, failedCount, items]
+        [label, startedAt, completedAt, isCompleted, totalCount, waitingCount, checkingCount,
+         completedCount, failedCount, skippedCount, cancelledCount, items, nextCycleItems]
 
     DiagnosticsReport:
       type: object

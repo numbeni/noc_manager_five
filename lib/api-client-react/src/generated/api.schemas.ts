@@ -92,6 +92,7 @@ export interface BulkAddSitesResult {
   added: BulkAddSitesResultAddedItem[];
   duplicates: BulkAddSitesResultDuplicatesItem[];
   invalid: BulkAddSitesResultInvalidItem[];
+  monitoringPaused: boolean;
 }
 
 export interface CreateSiteBody {
@@ -844,6 +845,7 @@ export const MonitoringQueueItemState = {
   completed: "completed",
   failed: "failed",
   skipped: "skipped",
+  cancelled: "cancelled",
 } as const;
 
 export type MonitoringQueueItemSource =
@@ -852,6 +854,7 @@ export type MonitoringQueueItemSource =
 export const MonitoringQueueItemSource = {
   auto: "auto",
   manual: "manual",
+  "bulk-import": "bulk-import",
 } as const;
 
 export interface MonitoringQueueItem {
@@ -868,15 +871,27 @@ export interface MonitoringQueueItem {
   errorMessage: string | null;
 }
 
+export interface MonitoringNextCycleItem {
+  siteId: number;
+  siteName: string;
+  host: string;
+  url: string;
+}
+
 export interface MonitoringQueueSnapshot {
   label: string | null;
   startedAt: string | null;
+  completedAt: string | null;
+  isCompleted: boolean;
   totalCount: number;
   waitingCount: number;
   checkingCount: number;
   completedCount: number;
   failedCount: number;
+  skippedCount: number;
+  cancelledCount: number;
   items: MonitoringQueueItem[];
+  nextCycleItems: MonitoringNextCycleItem[];
 }
 
 export type DiagnosticsReportSsl = {

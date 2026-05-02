@@ -1,6 +1,7 @@
 /**
  * In-memory monitoring engine state.
  *  - Pause / resume flag
+ *  - Sweep cancel signal (so a running sweep stops mid-way when paused)
  *  - Live "what is the engine doing right now" snapshot
  * No DB required — resets on server restart (intentional).
  */
@@ -8,6 +9,9 @@
 let _paused = false;
 let _pausedAt: Date | null = null;
 let _resumedAt: Date | null = null;
+
+/** Set to true when monitoring is paused mid-sweep — workers check this. */
+let _sweepCancelRequested = false;
 
 let _currentSiteId: number | null = null;
 let _currentSiteName: string | null = null;
@@ -26,11 +30,28 @@ export function isMonitoringPaused(): boolean {
 export function pauseMonitoring(): void {
   _paused = true;
   _pausedAt = new Date();
+  _sweepCancelRequested = true; // immediately signal any running sweep to abort
 }
 
 export function resumeMonitoring(): void {
   _paused = false;
   _resumedAt = new Date();
+  _sweepCancelRequested = false;
+}
+
+/** Signal the currently-running sweep (if any) to stop after the current site. */
+export function requestSweepCancel(): void {
+  _sweepCancelRequested = true;
+}
+
+/** Clear the cancel signal — called at the START of each sweep so stale flags don't carry over. */
+export function clearSweepCancel(): void {
+  _sweepCancelRequested = false;
+}
+
+/** Workers call this before picking the next site. */
+export function isSweepCancelRequested(): boolean {
+  return _sweepCancelRequested;
 }
 
 export function markSweepStarted(): void {

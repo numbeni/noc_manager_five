@@ -11,6 +11,8 @@ import { processCheckResult } from "./incidents";
 import { maybeAlertOnCheck } from "./alerts";
 import {
   isMonitoringPaused,
+  isSweepCancelRequested,
+  clearSweepCancel,
   markSweepStarted,
   markSweepCompleted,
   setCurrentTarget,
@@ -23,6 +25,9 @@ import {
   markCompleted,
   markFailed,
   markQueueCompleted,
+  setNextCycleQueue,
+  clearNextCycleQueue,
+  skipAllWaiting,
 } from "./queue-state";
 
 export type OverallStatus =
@@ -71,8 +76,7 @@ export async function runFullCheck(site: Site): Promise<FullCheckResult> {
   const host = site.host;
   const useHttps = isHttps(site.url);
 
-  // DNS first — every check resolves DNS and stores the result. No separate
-  // "global check" required for DNS health visibility.
+  // DNS first — every check resolves DNS and stores the result.
   setCurrentTarget(site.id, site.name, "dns");
   const dns = await quickDnsCheck(host);
   emitConsoleEvent({
@@ -128,7 +132,6 @@ export async function runFullCheck(site: Site): Promise<FullCheckResult> {
   }
 
   // Evidence-based blocked detection — never relies on hardcoded lists.
-  // Only HTTP-layer evidence (status + body + headers) qualifies.
   const blocked = detectBlockedStatus({
     httpStatus: http.httpStatus,
     bodySample: http.bodySample,
@@ -235,8 +238,6 @@ export async function runAndStoreCheck(site: Site) {
   const [row] = await db.insert(checksTable).values(insert).returning();
   if (!row) throw new Error("Failed to insert check");
 
-  // Persist "has ever been up" flag — this is what powers the
-  // "never reachable → Down" vs "was reachable → Not Stable" distinction.
   if (result.overallStatus === "up" || result.overallStatus === "slow") {
     if (!site.hasEverBeenUp) {
       await db
@@ -260,7 +261,6 @@ export async function runAndStoreCheck(site: Site) {
         ? "warn"
         : "info";
 
-  // Special, easy-to-grep log for every blocked event.
   if (result.overallStatus === "blocked") {
     logEvent(
       "warn",
@@ -309,9 +309,6 @@ export async function runAndStoreCheck(site: Site) {
   );
 
   await processCheckResult(site, row);
-
-  // Telegram alerts run AFTER the check + incidents are persisted. They are
-  // best-effort — never throw, never block monitoring.
   await maybeAlertOnCheck(site, previousCheck, row);
   return row;
 }
@@ -329,8 +326,12 @@ export async function runMonitoringSweep() {
     return;
   }
   inFlight = true;
+  // Always reset the cancel signal at the start of a fresh sweep so a stale
+  // flag from a previous cancelled sweep never blocks the new one.
+  clearSweepCancel();
   markSweepStarted();
   let checked = 0;
+  let wasCancelled = false;
   try {
     const sites = await db.select().from(sitesTable).where(eq(sitesTable.enabled, true));
     if (sites.length === 0) {
@@ -345,19 +346,26 @@ export async function runMonitoringSweep() {
       message: `sweep started — ${sites.length} site(s)`,
       details: { count: sites.length },
     });
-    // Publish the queue so the operator UI can render the
-    // "Monitoring Queue" panel for this sweep.
+
     setQueue(
       "scheduled-sweep",
       sites.map((s) => ({ id: s.id, name: s.name, host: s.host, url: s.url })),
     );
-    // Modest concurrency: keeps DNS/HTTP load reasonable on a single host
-    // and avoids "everything went red" spikes during bigger sweeps.
+
     const concurrency = 4;
     let i = 0;
+
     async function worker() {
-      while (i < sites.length) {
-        const site = sites[i++]!;
+      while (true) {
+        // Check for pause/cancel BEFORE picking the next site — this is the
+        // critical safety gate that stops in-progress sweeps when paused.
+        if (isMonitoringPaused() || isSweepCancelRequested()) {
+          wasCancelled = true;
+          return;
+        }
+        const idx = i++;
+        if (idx >= sites.length) return;
+        const site = sites[idx]!;
         try {
           markChecking(site.id);
           emitConsoleEvent({
@@ -384,20 +392,46 @@ export async function runMonitoringSweep() {
         }
       }
     }
+
     await Promise.all(
       Array.from({ length: Math.min(concurrency, sites.length) }, () => worker()),
     );
+
     emitConsoleEvent({
       type: "cycle",
       level: "info",
-      message: `sweep completed — ${checked}/${sites.length} site(s)`,
-      details: { count: sites.length, checked },
+      message: `sweep ${wasCancelled ? "cancelled" : "completed"} — ${checked}/${sites.length} site(s)`,
+      details: { count: sites.length, checked, cancelled: wasCancelled },
     });
   } finally {
     inFlight = false;
     clearCurrentTarget();
+    // Mark any items still waiting as skipped (sweep ended before they ran)
+    if (wasCancelled) {
+      skipAllWaiting();
+    }
+    clearSweepCancel();
     markQueueCompleted();
     markSweepCompleted(checked);
+
+    // Pre-populate the "next cycle" list so the UI shows what's coming up
+    // during the countdown. Skip this when monitoring is paused — there is
+    // no next cycle to preview.
+    if (!isMonitoringPaused()) {
+      try {
+        const nextSites = await db
+          .select()
+          .from(sitesTable)
+          .where(eq(sitesTable.enabled, true));
+        setNextCycleQueue(
+          nextSites.map((s) => ({ id: s.id, name: s.name, host: s.host, url: s.url })),
+        );
+      } catch {
+        // Non-critical — UI just won't show the preview
+      }
+    } else {
+      clearNextCycleQueue();
+    }
   }
 }
 

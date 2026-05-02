@@ -534,6 +534,15 @@ const en: Dict = {
   "queue.waitingFirst": "Waiting for first cycle",
   "queue.monitorPaused": "Monitoring is paused",
   "queue.activelySweeping": "Actively checking sites",
+  "queue.currentCycle": "Current Cycle",
+  "queue.nextCycle": "Next Cycle",
+  "queue.nextCycleCount": "{count} sites scheduled",
+  "queue.nextCycleEmpty": "No enabled sites",
+  "queue.state.cancelled": "Cancelled",
+  "queue.source.bulkImport": "Bulk Import",
+  "queue.lastCycleSummary": "Last cycle: {done} done · {skipped} skipped · {failed} failed",
+  "queue.pausedBanner": "Monitoring paused — no checks will run",
+  "queue.bulkImportedPaused": "Sites imported. Monitoring is paused — checks were not started.",
 
   // Charts — new charts
   "charts.errorRate": "Error Rate Trend",
@@ -769,6 +778,7 @@ const en: Dict = {
   "queue.cycleCompleted": "Cycle complete",
   "nav.profile": "Profile",
   "nav.users": "Users",
+  "bulk.pausedWarning": "Monitoring is paused — sites were imported but checks were not started.",
 };
 
 const fa: Dict = {
@@ -1396,7 +1406,16 @@ const fa: Dict = {
   "queue.source.auto": "خودکار",
   "queue.source.label": "منبع",
   "queue.state.skipped": "رد شده",
+  "queue.state.cancelled": "لغو شده",
   "queue.label.manual": "افزودن دستی",
+  "queue.source.bulkImport": "ورود گروهی",
+  "queue.currentCycle": "چرخه فعلی",
+  "queue.nextCycle": "چرخه بعدی",
+  "queue.nextCycleCount": "{count} سایت برنامه‌ریزی‌شده",
+  "queue.nextCycleEmpty": "سایت فعالی وجود ندارد",
+  "queue.lastCycleSummary": "چرخه اخیر: {done} انجام‌شده · {skipped} رد شده · {failed} ناموفق",
+  "queue.pausedBanner": "مانیتورینگ متوقف است — هیچ بررسی‌ای اجرا نمی‌شود",
+  "queue.bulkImportedPaused": "سایت‌ها وارد شدند. مانیتورینگ متوقف است — بررسی‌ها شروع نشدند.",
 
   // میانبرهای صفحه‌کلید
   "shortcuts.title": "میانبرهای صفحه‌کلید",
@@ -1521,6 +1540,7 @@ const fa: Dict = {
   "queue.cycleCompleted": "چرخه تکمیل شد",
   "nav.profile": "پروفایل",
   "nav.users": "کاربران",
+  "bulk.pausedWarning": "مانیتورینگ متوقف است — سایت‌ها وارد شدند اما بررسی‌ها شروع نشدند.",
 };
 
 export const TRANSLATIONS: Record<Lang, Dict> = { en, fa };
