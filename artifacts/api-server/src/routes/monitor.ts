@@ -45,7 +45,7 @@ router.post("/monitoring/queue/sites", async (req, res) => {
   }
   const [site] = await db.select().from(sitesTable).where(eq(sitesTable.id, siteId)).limit(1);
   if (!site) return res.status(404).json({ error: "site_not_found" });
-  if (!site.active) {
+  if (!site.enabled) {
     return res.status(422).json({ error: "site_disabled", message: "Site is disabled." });
   }
   const result = addManualSite({ id: site.id, name: site.name, host: site.host, url: site.url });
@@ -72,7 +72,7 @@ router.post("/monitoring/queue/sites/bulk", async (req, res) => {
   for (const id of ids) {
     const site = sites.find((s) => s.id === id);
     if (!site) { results.push({ siteId: id, added: false, reason: "not_found" }); skippedCount++; continue; }
-    if (!site.active) { results.push({ siteId: id, added: false, reason: "disabled" }); skippedCount++; continue; }
+    if (!site.enabled) { results.push({ siteId: id, added: false, reason: "disabled" }); skippedCount++; continue; }
     const r = addManualSite({ id: site.id, name: site.name, host: site.host, url: site.url });
     results.push({ siteId: id, added: r.added, reason: r.reason ?? null });
     if (r.added) addedCount++; else skippedCount++;

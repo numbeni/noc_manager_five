@@ -39,7 +39,9 @@ The project is structured as a pnpm monorepo.
 
 **Database:**
 - PostgreSQL via Drizzle ORM (`lib/db`).
-- Stores site data, check results, incident details, and alert fingerprints.
+- Stores site data, check results, incident details, alert fingerprints, users, and sessions.
+- `users` table: id, firstName, lastName, displayName, email, username, passwordHash, role, status, lastLoginAt, createdAt, updatedAt.
+- `sessions` table: id, userId (FK→users), tokenHash (SHA-256), expiresAt, createdAt. Session TTL = 7 days.
 
 **API Contract:**
 - OpenAPI 3.1 specification in `lib/api-spec/openapi.yaml`.

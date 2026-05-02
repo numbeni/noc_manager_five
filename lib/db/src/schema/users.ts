@@ -1,6 +1,7 @@
 import {
   pgTable,
   serial,
+  integer,
   text,
   timestamp,
   index,
@@ -31,7 +32,7 @@ export const usersTable = pgTable("users", {
 
 export const sessionsTable = pgTable("sessions", {
   id: serial("id").primaryKey(),
-  userId: serial("user_id").references(() => usersTable.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }).notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
